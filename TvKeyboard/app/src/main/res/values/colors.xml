@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light appearance. Opaque, solid colors only: no translucency anywhere. -->
+<resources>
+    <color name="kb_panel">#D1D4DA</color>
+    <color name="kb_panel_edge">#C2C5CC</color>
+
+    <color name="key_letter">#FFFFFF</color>
+    <color name="key_letter_pressed">#B4B8C0</color>
+    <color name="key_special">#ADB3BD</color>
+    <color name="key_special_pressed">#FFFFFF</color>
+    <color name="key_shadow">#8A8C91</color>
+    <color name="key_text">#000000</color>
+
+    <color name="key_action">#007AFF</color>
+    <color name="key_action_pressed">#0060D0</color>
+    <color name="key_action_text">#FFFFFF</color>
+    <color name="key_action_ring">#003D99</color>
+
+    <color name="key_focus_ring">#007AFF</color>
+    <color name="suggest_divider">#B5B9C1</color>
+</resources>

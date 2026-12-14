@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- panel -->
+    <path
+        android:fillColor="#D1D4DA"
+        android:pathData="M18,0 H78 Q96,0 96,18 V78 Q96,96 78,96 H18 Q0,96 0,78 V18 Q0,0 18,0 Z" />
+    <!-- letter keys, rows 1 and 2 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.5,22 h15 v14 h-15 z M31.5,22 h15 v14 h-15 z M49.5,22 h15 v14 h-15 z M67.5,22 h15 v14 h-15 z M13.5,40 h15 v14 h-15 z M31.5,40 h15 v14 h-15 z M49.5,40 h15 v14 h-15 z M67.5,40 h15 v14 h-15 z M13.5,58 h49 v14 h-49 z" />
+    <!-- return key -->
+    <path
+        android:fillColor="#007AFF"
+        android:pathData="M64.5,58 h18 v14 h-18 z" />
+</vector>
