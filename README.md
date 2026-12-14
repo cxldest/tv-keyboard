@@ -1,8 +1,14 @@
-# iOS Style TV Keyboard (Android TV OS 14)
+# Glass TV Keyboard (Android TV OS 14)
 
-An on-screen keyboard (input method) for Android TV, styled after the opaque iOS 26/27 keyboard:
-solid rounded keys, no translucency, a blue action key, and a prediction bar on top.
-Light and dark colors follow the TV's night mode.
+A liquid-glass on-screen keyboard (input method) for Android TV, made for the Realme TV Stick.
+
+- Docked to the bottom of the screen, full width, translucent black glass (real background blur where the TV allows it)
+- Everything scales from a 1920x1080 design, so it fits 720p, 1080p and 4K; key text auto-shrinks to fit
+- Inter font (bundled, SIL Open Font License)
+- Remote D-pad moves freely: it wraps around the edges (Left on the first key jumps to the last key) and speeds up while held
+- Hold a top-row letter (OK on the remote, or touch) to type its number
+- Emoji button next to the globe key: 7 categories, 30 emoji each
+- Prediction bar: 5 slots, ranked completions, next-word prediction, typo fixes, missing apostrophes, emoji for common words, and it learns your words on the device
 
 ## Build
 
@@ -30,37 +36,35 @@ adb shell ime enable com.example.tvkeyboard/.TvKeyboardService
 adb shell ime set com.example.tvkeyboard/.TvKeyboardService
 ```
 
-The last two lines can also be done on the TV: open "iOS Style TV Keyboard" from the app list
+The last two lines can also be done on the TV: open "Glass TV Keyboard" from the app list
 and use the Enable / Switch buttons, or go to Settings > Device Preferences > Keyboard.
 
 ## Using it
 
 | Remote button | Action |
 |---|---|
-| Arrow keys | Move the highlight between keys (up from the top row reaches the predictions) |
-| OK / Center | Type the highlighted key. Hold on Delete to repeat |
+| Arrow keys | Move the highlight; it wraps around the edges and speeds up when held |
+| OK / Center | Type the highlighted key. Hold on Delete to repeat; hold on a top-row letter for its number |
 | Back | Hide the keyboard |
 
 Shift: tap once for one capital, double-tap for caps lock. Two quick spaces after a word
-type ". ". The globe key switches to the next keyboard. Email and URL fields get extra
-`@`, `.` and `/` keys, number and phone fields open on the 123 page, and the return key
-becomes go / search / send / next / done to match the field.
+type ". ". The globe key switches to the next keyboard; the smiley opens emoji. Email and URL
+fields get extra `@`, `.` and `/` keys, number and phone fields open on the 123 page, and the
+return key becomes go / search / send / next / done to match the field.
 
 ## Tuning the look
 
-* `KeyboardTheme.FLAT` in `Keys.kt`: `true` is the flat opaque look (every key the same color,
-  no shadows). `false` brings back the classic iOS 18 look with darker Shift/123/Delete keys
-  and shadows.
-* Colors live in `res/values/colors.xml` (light) and `res/values-night/colors.xml` (dark).
-  To always use dark, copy the night values over the light ones.
-* Key size, gaps and corner radius: `IosKeyboardView.kt` and `KeyBackgrounds.kt`.
+* Colors: `res/values/colors.xml` (one glass palette, always dark).
+* Sizes are in 1920x1080 "design px" and scale automatically: `Dim.kt` (row height, gaps,
+  keyboard width), `KeyView.kt` (text sizes), `KeyBackgrounds.kt` (corner radius).
+* Background blur is applied in `TvKeyboardService.applyGlassWindow()`. Some TV sticks turn
+  window blur off; then you get the translucent black panel without the blur.
 
 ## Notes
 
-* The look is an approximation made from public descriptions of iOS 27 with Reduce Transparency;
-  it uses no Apple assets or fonts (Android's Roboto is used).
-* Not included: long-press accents, voice input, other languages, emoji. The word list is a
-  small built-in one, not a real dictionary.
+* Inter is bundled under the SIL Open Font License (`res/font`).
+* Not included: accent long-press, voice input, other languages. The built-in word list is
+  small; the keyboard learns your own words on the device.
 * D-pad handling relies on the TV delivering remote keys to the keyboard service, which is how
   Android input methods normally receive them. If a particular TV firmware does not, the
   highlight will not move; touch input will still work.
