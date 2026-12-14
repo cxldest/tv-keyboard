@@ -1,9 +1,6 @@
 package com.example.tvkeyboard
 
 import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.InputType
@@ -12,21 +9,19 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 
 /**
- * Android TV input method: a liquid-glass keyboard docked to the bottom of the screen.
+ * Android TV input method with an iOS-style opaque keyboard.
  *
  * The remote's arrow keys move a highlight across the keys and OK types the highlighted key.
  * Back hides the keyboard (handled by the system).
  */
-class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
+class TvKeyboardService : InputMethodService(), IosKeyboardView.Listener {
 
-    private var keyboard: GlassKeyboardView? = null
-    private var dim: Dim? = null
+    private var keyboard: IosKeyboardView? = null
     private var layoutMode = KbLayout.LETTERS
     private var shift = ShiftState.OFF
     private var config = KeyboardConfig()
@@ -36,52 +31,36 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
 
     // region window
 
-    override fun onCreate() {
-        super.onCreate()
-        WordPredictor.init(this)
-    }
-
     override fun onCreateInputView(): View {
-        val d = Dim(this)
-        dim = d
-        val view = GlassKeyboardView(this, d)
+        val view = IosKeyboardView(this)
         view.listener = this
         keyboard = view
         view.setLayout(layoutMode, config)
         view.setShift(shift)
         view.setSuggestionsVisible(!suggestionsOff)
 
-        // Docked: the glass panel spans the full width and sits flush with the bottom edge.
+        val density = resources.displayMetrics.density
+        val width = minOf((resources.displayMetrics.widthPixels * 0.78f).toInt(), (900 * density).toInt())
+
+        // The window itself is transparent, so only the rounded keyboard panel shows on screen.
         val root = FrameLayout(this)
         root.addView(
             view,
             FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                width,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM,
-            ),
+                Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM,
+            ).apply {
+                topMargin = (8 * density).toInt()
+                bottomMargin = (28 * density).toInt() // keeps clear of the TV overscan area
+            },
         )
         return root
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
-        applyGlassWindow()
-    }
-
-    /** Transparent window, plus a real background blur where the TV supports it (Android 12+). */
-    private fun applyGlassWindow() {
-        val w = window?.window ?: return
-        w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        val d = dim ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                val wm = getSystemService(WindowManager::class.java)
-                if (wm != null && wm.isCrossWindowBlurEnabled) w.setBackgroundBlurRadius(d.px(48f))
-            } catch (_: Throwable) {
-                // No blur on this device: the translucent black panel still looks fine.
-            }
-        }
+        keyboard?.playEnter()
     }
 
     // A TV remote can be reported as a "hardware keyboard"; show the on-screen keyboard anyway.
@@ -106,7 +85,6 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
             field = kind,
             enterLabel = enterLabel(info),
             enterIsAction = enterIsAction(info),
-            emojiCategory = config.emojiCategory,
         )
         suggestionsOff = kind != FieldKind.TEXT ||
             (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
@@ -149,7 +127,7 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val kb = keyboard
         if (kb != null && handlesRemote(keyCode, event)) {
-            return if (keyCode in NAV_KEYS) kb.move(keyCode, event.repeatCount) else kb.press(event.repeatCount)
+            return if (keyCode in NAV_KEYS) kb.move(keyCode) else kb.press(event.repeatCount)
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -183,34 +161,19 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
             Code.GLOBE -> switchKeyboard()
             Code.TO_NUMBERS -> switchLayout(KbLayout.NUMBERS)
             Code.TO_SYMBOLS -> switchLayout(KbLayout.SYMBOLS)
-            Code.TO_EMOJI -> switchLayout(KbLayout.EMOJI)
             Code.TO_LETTERS -> {
                 switchLayout(KbLayout.LETTERS)
                 updateAutoShift()
             }
-            else -> if (Code.isCat(spec.code)) {
-                config = config.copy(emojiCategory = Code.catIndex(spec.code))
-                switchLayout(KbLayout.EMOJI)
-            } else {
-                handleChar(spec)
-            }
+            else -> handleChar(spec)
         }
     }
 
     override fun onSuggestion(text: String) {
         val ic = currentInputConnection ?: return
-        val before = textBefore()
-        val word = wordAtEnd(before)
-        val prev = previousWord(before, word)
-        if (text.isNotEmpty() && !text[0].isLetter()) {
-            // An emoji suggestion goes after the word instead of replacing it.
-            learnWord(word, prev)
-            commit(if (word.isNotEmpty()) " $text " else "$text ")
-        } else {
-            if (word.isNotEmpty()) ic.deleteSurroundingText(word.length, 0)
-            learnWord(text, prev)
-            commit("$text ")
-        }
+        val word = currentWord()
+        if (word.isNotEmpty()) ic.deleteSurroundingText(word.length, 0)
+        commit("$text ")
         lastSpaceTap = 0L
         updateAutoShift()
         updateSuggestions()
@@ -218,13 +181,12 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
 
     private fun switchLayout(target: KbLayout) {
         layoutMode = target
-        keyboard?.setLayout(layoutMode, config)
+        keyboard?.setLayout(layoutMode, config, animate = true)
         keyboard?.setShift(shift)
     }
 
     private fun handleChar(spec: KeySpec) {
         val text = if (spec.isLetter && shift != ShiftState.OFF) spec.label.uppercase() else spec.label
-        if (text.isNotEmpty() && !text[0].isLetter() && text != "'") learnCurrent()
         commit(text)
         if (shift == ShiftState.ONCE) {
             shift = ShiftState.OFF
@@ -249,7 +211,6 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
 
     private fun handleSpace() {
         val ic = currentInputConnection ?: return
-        learnCurrent()
         val now = SystemClock.uptimeMillis()
         val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
         val doubleSpace = config.field == FieldKind.TEXT &&
@@ -283,7 +244,6 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
     }
 
     private fun handleEnter() {
-        learnCurrent()
         if (isRawField()) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         } else if (!sendDefaultEditorAction(true)) {
@@ -301,7 +261,7 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
     }
 
     private fun commit(text: String) {
-        if (isRawField() && text.all { it.code < 0xD800 }) {
+        if (isRawField()) {
             text.forEach { sendKeyChar(it) }
         } else {
             currentInputConnection?.commitText(text, 1)
@@ -327,26 +287,16 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
         }
     }
 
-    private fun textBefore(): String =
-        currentInputConnection?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
-
-    private fun wordAtEnd(before: String): String = WORD_AT_END.find(before)?.value.orEmpty()
-
-    /** The word before the one being typed; empty at the start of a sentence. */
-    private fun previousWord(before: String, current: String): String =
-        PREV_WORD.find(before.dropLast(current.length))?.groupValues?.get(1).orEmpty()
-
-    private fun currentWord(): String = if (suggestionsOff) "" else wordAtEnd(textBefore())
-
-    private fun learnCurrent() {
-        if (suggestionsOff) return
-        val before = textBefore()
-        val word = wordAtEnd(before)
-        if (word.isNotEmpty()) WordPredictor.learn(word, previousWord(before, word))
+    private fun currentWord(): String {
+        if (suggestionsOff) return ""
+        val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+        return WORD_AT_END.find(before)?.value.orEmpty()
     }
 
-    private fun learnWord(word: String, prev: String) {
-        if (!suggestionsOff && word.isNotEmpty()) WordPredictor.learn(word, prev)
+    /** The finished word just before the cursor ("how " gives "how"), or "" at the start of a sentence. */
+    private fun previousWord(): String {
+        val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+        return PREVIOUS_WORD.find(before)?.groupValues?.get(1).orEmpty()
     }
 
     private fun updateSuggestions() {
@@ -355,16 +305,12 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
             kb.setSuggestions(emptyList(), false)
             return
         }
-        val before = textBefore()
-        val word = wordAtEnd(before)
-        val prev = previousWord(before, word)
-        val list = WordPredictor.suggestions(word, prev, GlassKeyboardView.SLOTS)
-        val shown = if (word.isEmpty() && shift != ShiftState.OFF) {
-            list.map { it.replaceFirstChar { c -> c.uppercase() } }
+        val word = currentWord()
+        if (word.isEmpty()) {
+            kb.setSuggestions(WordPredictor.next(previousWord()), false)
         } else {
-            list
+            kb.setSuggestions(listOf(word) + WordPredictor.complete(word, 2), true)
         }
-        kb.setSuggestions(shown, word.isNotEmpty())
     }
 
     // endregion
@@ -416,7 +362,7 @@ class TvKeyboardService : InputMethodService(), GlassKeyboardView.Listener {
     private companion object {
         const val DOUBLE_TAP_MS = 400L
         val WORD_AT_END = Regex("[\\p{L}'’]+$")
-        val PREV_WORD = Regex("([\\p{L}'’]+)[ \\t]*$")
+        val PREVIOUS_WORD = Regex("([\\p{L}'’]+) $")
         val NAV_KEYS = setOf(
             KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT,

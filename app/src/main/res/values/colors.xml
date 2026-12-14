@@ -1,25 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Liquid-glass palette: translucent black panel, frosted white keys. -->
+<!-- Light appearance. Opaque, solid colors only: no translucency anywhere. -->
 <resources>
-    <color name="kb_panel_top">#A60C0C0F</color>
-    <color name="kb_panel_bottom">#CC000000</color>
-    <color name="kb_panel_edge">#40FFFFFF</color>
+    <color name="kb_panel">#D1D4DA</color>
+    <color name="kb_panel_edge">#C2C5CC</color>
 
-    <color name="key_top">#38FFFFFF</color>
-    <color name="key_bottom">#18FFFFFF</color>
-    <color name="key_edge">#33FFFFFF</color>
-    <color name="key_special_top">#22FFFFFF</color>
-    <color name="key_special_bottom">#0DFFFFFF</color>
-    <color name="key_pressed_top">#80FFFFFF</color>
-    <color name="key_pressed_bottom">#5CFFFFFF</color>
-    <color name="key_sel_top">#59FFFFFF</color>
-    <color name="key_sel_bottom">#33FFFFFF</color>
-    <color name="key_text">#FFFFFF</color>
-    <color name="key_hint">#99FFFFFF</color>
+    <color name="key_letter">#FFFFFF</color>
+    <color name="key_letter_pressed">#B4B8C0</color>
+    <color name="key_special">#ADB3BD</color>
+    <color name="key_special_pressed">#FFFFFF</color>
+    <color name="key_shadow">#8A8C91</color>
+    <color name="key_text">#000000</color>
 
-    <color name="key_action_top">#E60A84FF</color>
-    <color name="key_action_bottom">#CC0064D6</color>
+    <color name="key_action">#007AFF</color>
+    <color name="key_action_pressed">#0060D0</color>
     <color name="key_action_text">#FFFFFF</color>
-    <color name="key_focus_ring">#FFFFFF</color>
-    <color name="suggest_divider">#33FFFFFF</color>
+    <color name="key_action_ring">#003D99</color>
+
+    <color name="key_focus_ring">#007AFF</color>
+    <color name="suggest_divider">#B5B9C1</color>
 </resources>
